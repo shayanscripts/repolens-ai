@@ -1,126 +1,23 @@
 "use client";
-
 import { useEffect, useMemo, useState } from "react";
-
-type ReportType = "idea" | "implementation" | "all";
-type HistoryItem = { name: string; url: string; date: string; score: number };
-
-const stages = ["Opening repository", "Reading file tree", "Finding entry points", "Mapping architecture", "Writing your guide"];
-const demoHistory: HistoryItem[] = [
-  { name: "vercel/next.js", url: "https://github.com/vercel/next.js", date: "Today, 10:42", score: 94 },
-  { name: "fastapi/fastapi", url: "https://github.com/fastapi/fastapi", date: "Yesterday", score: 88 },
-];
-
-function Icon({ children }: { children: React.ReactNode }) { return <span className="icon" aria-hidden="true">{children}</span>; }
-
-export default function Home() {
-  const [url, setUrl] = useState("https://github.com/vercel/next.js");
-  const [view, setView] = useState<"home" | "loading" | "choose" | "result" | "history">("home");
-  const [progress, setProgress] = useState(0);
-  const [kind, setKind] = useState<ReportType>("all");
-  const [tab, setTab] = useState<"report" | "map">("report");
-  const [history, setHistory] = useState<HistoryItem[]>(demoHistory);
-  const repo = useMemo(() => url.replace(/\/$/, "").split("github.com/")[1] || "your/repository", [url]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("repolens-history");
-    if (saved) setHistory(JSON.parse(saved));
-  }, []);
-
-  useEffect(() => {
-    if (view !== "loading") return;
-    setProgress(5);
-    const id = setInterval(() => setProgress(p => p >= 100 ? 100 : Math.min(100, p + Math.ceil(Math.random() * 8))), 260);
-    return () => clearInterval(id);
-  }, [view]);
-
-  useEffect(() => {
-    if (progress !== 100 || view !== "loading") return;
-    const t = setTimeout(() => setView("choose"), 500);
-    return () => clearTimeout(t);
-  }, [progress, view]);
-
-  function analyze() {
-    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(url)) return;
-    setView("loading");
-  }
-
-  function generate(selected: ReportType) {
-    setKind(selected); setView("result");
-    const item = { name: repo, url, date: "Just now", score: 92 };
-    const next = [item, ...history.filter(h => h.url !== url)].slice(0, 10);
-    setHistory(next); localStorage.setItem("repolens-history", JSON.stringify(next));
-  }
-
-  function download() {
-    const oldTitle = document.title;
-    document.title = `${repo.replace("/", "-")}-RepoLens-report`;
-    window.print();
-    document.title = oldTitle;
-  }
-
-  return (
-    <main className="app-shell">
-      <aside className="sidebar">
-        <button className="brand" onClick={() => setView("home")}><span className="brandmark">R</span><span>RepoLens <b>AI</b></span></button>
-        <nav>
-          <button className={view !== "history" ? "active" : ""} onClick={() => setView("home")}><Icon>⌂</Icon> New analysis</button>
-          <button className={view === "history" ? "active" : ""} onClick={() => setView("history")}><Icon>↺</Icon> History <span className="count">{history.length}</span></button>
-        </nav>
-        <div className="side-note"><span>✦</span><p><b>Built for explorers</b><br/>Understand any codebase without getting lost.</p></div>
-        <div className="profile"><span className="avatar">RS</span><div><b>Rana Shayan</b><small>Free workspace</small></div><button>•••</button></div>
-      </aside>
-
-      <section className="workspace">
-        <header><span className="crumb">Workspace <i>/</i> {view === "history" ? "History" : repo}</span><div className="header-actions"><span className="status"><i/> Systems operational</span><button className="round">?</button></div></header>
-
-        {view === "home" && <div className="hero page">
-          <div className="eyebrow">✦ AI-POWERED CODE EXPLORATION</div>
-          <h1>See the thinking<br/><em>behind the code.</em></h1>
-          <p className="lead">Paste a public GitHub repository. RepoLens turns the codebase into a clear story, an implementation plan, and a visual architecture map.</p>
-          <div className="url-card">
-            <label htmlFor="repo">GitHub repository URL</label>
-            <div className="url-row"><span>⌘</span><input id="repo" value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => e.key === "Enter" && analyze()} placeholder="https://github.com/owner/repository"/><button onClick={analyze}>Analyze repository <b>→</b></button></div>
-            <small><span>●</span> Public repositories only · No sign-in required</small>
-          </div>
-          <div className="mini-grid">
-            <div><span className="mini-icon">◎</span><b>Understand the idea</b><p>What it does, who it serves, and why it matters.</p></div>
-            <div><span className="mini-icon">⌘</span><b>Follow the build</b><p>Entry points, dependencies, and setup steps.</p></div>
-            <div><span className="mini-icon">⌁</span><b>See the system</b><p>A visual map of how every layer connects.</p></div>
-          </div>
-        </div>}
-
-        {view === "loading" && <div className="loading-page page">
-          <div className="orb"><span>✦</span><i/></div><div className="eyebrow">REPOLENS IS THINKING</div><h2>Turning code into clarity.</h2><p>We’re exploring <b>{repo}</b> and tracing how everything fits together.</p>
-          <div className="progress-card"><div className="progress-head"><span>{stages[Math.min(stages.length - 1, Math.floor(progress / 21))]}</span><b>{progress}%</b></div><div className="bar"><i style={{width: `${progress}%`}}/></div><div className="stage-list">{stages.map((s,i) => <span key={s} className={progress >= i*21 ? "done" : ""}>{progress > (i+1)*21 ? "✓" : i === Math.floor(progress/21) ? "◌" : "○"} {s}</span>)}</div></div>
-          <small className="patience">This usually takes less than a minute. Good architecture deserves a careful look.</small>
-        </div>}
-
-        {view === "choose" && <div className="choose page">
-          <div className="success">✓</div><div className="eyebrow">ANALYSIS COMPLETE</div><h2>What would you like to explore?</h2><p>We found <b>47 important files</b>, <b>6 core modules</b>, and <b>3 main data flows</b> in {repo}.</p>
-          <div className="choice-grid">
-            <button onClick={() => generate("idea")}><span>01</span><div className="choice-icon coral">✦</div><h3>The big idea</h3><p>A beginner-friendly explanation of the product, its users, and the problem it solves.</p><b>Explore the idea →</b></button>
-            <button onClick={() => generate("implementation")}><span>02</span><div className="choice-icon blue">⌘</div><h3>Implementation guide</h3><p>Setup instructions, important files, core dependencies, and a suggested reading order.</p><b>See how it’s built →</b></button>
-            <button className="featured" onClick={() => generate("all")}><span className="recommended">RECOMMENDED</span><span>03</span><div className="choice-icon lime">⌁</div><h3>The complete picture</h3><p>Everything above, plus architecture insights, risks, and an interactive system map.</p><b>Explore everything →</b></button>
-          </div>
-        </div>}
-
-        {view === "result" && <div className="results page">
-          <div className="result-head"><div><button className="back" onClick={() => setView("choose")}>← Back to options</button><h2>{repo}</h2><p>Repository intelligence report · Confidence score <b>92%</b></p></div><button className="download" onClick={download}>↓ Save as PDF</button></div>
-          {kind === "all" && <div className="tabs"><button className={tab === "report" ? "active" : ""} onClick={() => setTab("report")}>Narrative report</button><button className={tab === "map" ? "active" : ""} onClick={() => setTab("map")}>Brain map</button></div>}
-          {tab === "report" || kind !== "all" ? <div className="report-layout"><article className="report">
-            {(kind === "idea" || kind === "all") && <section><span className="section-num">01 / THE BIG IDEA</span><h3>A framework that makes complex web applications feel simple.</h3><p>This repository provides a thoughtful foundation for building fast, scalable applications. Its core idea is to keep the developer experience approachable while handling routing, rendering, optimization, and deployment behind clear boundaries.</p><blockquote>Think of it as an experienced production team packed into a toolkit: it makes the right defaults easy, without hiding the controls.</blockquote></section>}
-            {(kind === "implementation" || kind === "all") && <section><span className="section-num">02 / HOW IT’S BUILT</span><h3>Start at the edges, then follow data inward.</h3><div className="steps"><div><b>1</b><p><strong>Install and run</strong><br/><code>pnpm install</code> then <code>pnpm dev</code></p></div><div><b>2</b><p><strong>Read the application shell</strong><br/>Begin with the root configuration and application entry point.</p></div><div><b>3</b><p><strong>Trace one request</strong><br/>Follow routing through rendering to the data layer.</p></div></div></section>}
-            {kind === "all" && <section><span className="section-num">03 / KEY FILES</span><div className="file-list"><div><code>package.json</code><span>Dependencies and commands</span><b>Critical</b></div><div><code>app/layout.tsx</code><span>Global application shell</span><b>Core</b></div><div><code>next.config.ts</code><span>Framework configuration</span><b>Config</b></div></div></section>}
-          </article><aside className="insights"><h4>At a glance</h4><div><span>Primary language</span><b>TypeScript</b></div><div><span>Architecture</span><b>Layered / modular</b></div><div><span>Complexity</span><b>Advanced</b></div><div><span>Best starting point</span><b>Application shell</b></div><hr/><h4>Detected stack</h4><p className="tags"><span>React</span><span>TypeScript</span><span>Node.js</span><span>CSS</span></p></aside></div> : <MindMap repo={repo}/>} 
-        </div>}
-
-        {view === "history" && <div className="history-page page"><div className="eyebrow">YOUR WORKSPACE</div><h2>Analysis history</h2><p>Return to any repository you’ve explored on this device.</p><div className="history-list">{history.map((h,i) => <button key={h.url+i} onClick={() => {setUrl(h.url); setKind("all"); setTab("report"); setView("result")}}><span className="repo-badge">⌘</span><div><b>{h.name}</b><small>{h.date}</small></div><span className="score">{h.score}% confidence</span><b>→</b></button>)}</div></div>}
-      </section>
-    </main>
-  );
-}
-
-function MindMap({repo}:{repo:string}) {
-  return <div className="map-wrap"><div className="map-toolbar"><span>Interactive architecture map</span><small>Drag to explore · Scroll to zoom</small></div><div className="map-canvas"><div className="connector c1"/><div className="connector c2"/><div className="connector c3"/><div className="map-node center"><small>REPOSITORY</small><b>{repo}</b><span>Core application</span></div><div className="map-node top"><small>ENTRY LAYER</small><b>Routes & UI</b><span>User requests begin here</span></div><div className="map-node left"><small>LOGIC LAYER</small><b>Core modules</b><span>Business rules & state</span></div><div className="map-node right"><small>DATA LAYER</small><b>APIs & storage</b><span>External information</span></div><div className="map-node bottom"><small>TOOLING</small><b>Build & deploy</b><span>Quality and delivery</span></div></div><div className="map-legend"><span><i className="dot coral-dot"/>Application edge</span><span><i className="dot blue-dot"/>Core logic</span><span><i className="dot lime-dot"/>Infrastructure</span></div></div>
-}
+type ReportType="idea"|"implementation"|"all"; type HistoryItem={name:string;url:string;date:string;score:number};
+type Analysis={repo:string;description:string;summary:string;language:string;languages:string[];license:string;files:number;tests:number;modules:string[];setup:{install:string;run:string};score:number;important:{path:string;purpose:string}[];aiEnabled:boolean;aiError?:string;ai?:{implementation?:string;dataFlow?:string[];keyInsights?:string[];risks?:string[];readingOrder?:{path:string;reason:string}[];architecture?:{name:string;role:string}[]}};
+const stages=["Opening repository","Reading file tree","Finding entry points","Mapping architecture","Writing your guide"];
+export default function Home(){
+ const [url,setUrl]=useState("https://github.com/shayanscripts/selfguard"),[view,setView]=useState<"home"|"loading"|"choose"|"result"|"history">("home"),[progress,setProgress]=useState(0),[kind,setKind]=useState<ReportType>("all"),[tab,setTab]=useState<"report"|"map">("report"),[history,setHistory]=useState<HistoryItem[]>([]),[analysis,setAnalysis]=useState<Analysis|null>(null),[error,setError]=useState("");
+ const repo=useMemo(()=>url.replace(/\/$/,"").split("github.com/")[1]||"your/repository",[url]);
+ useEffect(()=>{try{setHistory(JSON.parse(localStorage.getItem("repolens-history")||"[]"))}catch{}},[]);
+ useEffect(()=>{if(view!=="loading")return;const id=setInterval(()=>setProgress(p=>p>=90?p:Math.min(90,p+Math.ceil(Math.random()*6))),260);return()=>clearInterval(id)},[view]);
+ async function analyze(){if(!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(url)){setError("Enter a valid public GitHub repository URL.");return}setError("");setAnalysis(null);setProgress(3);setView("loading");try{const res=await fetch(`/api/analyze?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(130000)}),data=await res.json();if(!res.ok)throw new Error(data.error||"Analysis failed.");setAnalysis(data);setProgress(100);setTimeout(()=>setView("choose"),450)}catch(e){setError(e instanceof Error&&e.name==="TimeoutError"?"Analysis timed out. The free AI provider may be busy—try again.":e instanceof Error?e.message:"Analysis failed.");setView("home")}}
+ function generate(selected:ReportType){if(!analysis)return;setKind(selected);setTab("report");setView("result");const next=[{name:repo,url,date:"Just now",score:analysis.score},...history.filter(h=>h.url!==url)].slice(0,10);setHistory(next);localStorage.setItem("repolens-history",JSON.stringify(next))}
+ function download(){const old=document.title;document.title=`${repo.replace("/","-")}-RepoLens-report`;window.print();document.title=old}
+ return <main className="app-shell"><aside className="sidebar"><button className="brand" onClick={()=>setView("home")}><span className="brandmark">R</span><span>RepoLens <b>AI</b></span></button><nav><button className={view!=="history"?"active":""} onClick={()=>setView("home")}><span className="icon">⌂</span> New analysis</button><button className={view==="history"?"active":""} onClick={()=>setView("history")}><span className="icon">↺</span> History <span className="count">{history.length}</span></button></nav><div className="side-note"><span>✦</span><p><b>Built for explorers</b><br/>Understand any codebase without getting lost.</p></div><div className="profile"><span className="avatar">RS</span><div><b>Rana Shayan</b><small>Local workspace</small></div></div></aside><section className="workspace"><header><span className="crumb">Workspace <i>/</i> {view==="history"?"History":repo}</span><div className="header-actions"><span className="status"><i/> GitHub connected</span><button className="round">?</button></div></header>
+ {view==="home"&&<div className="hero page"><div className="eyebrow">✦ REPOSITORY INTELLIGENCE</div><h1>See the thinking<br/><em>behind the code.</em></h1><p className="lead">Paste a public GitHub repository. RepoLens reads its real metadata, README, languages, and file tree to create a specific guide.</p><div className="url-card"><label htmlFor="repo">GitHub repository URL</label><div className="url-row"><span>⌘</span><input id="repo" value={url} onChange={e=>setUrl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&analyze()} placeholder="https://github.com/owner/repository"/><button onClick={analyze}>Analyze repository <b>→</b></button></div><small><span>●</span> Public repositories only · Live GitHub data</small>{error&&<p style={{color:"#b53c2e",fontSize:11}}>{error}</p>}</div><div className="mini-grid"><div><span className="mini-icon">◎</span><b>Understand the idea</b><p>Purpose extracted from actual documentation.</p></div><div><span className="mini-icon">⌘</span><b>Follow the build</b><p>Setup based on detected dependency files.</p></div><div><span className="mini-icon">⌁</span><b>See the system</b><p>A map made from the repository structure.</p></div></div></div>}
+ {view==="loading"&&<div className="loading-page page"><div className="orb"><span>✦</span><i/></div><div className="eyebrow">REPOLENS IS READING GITHUB</div><h2>Turning code into clarity.</h2><p>We’re exploring <b>{repo}</b> and tracing how it fits together.</p><div className="progress-card"><div className="progress-head"><span>{stages[Math.min(4,Math.floor(progress/21))]}</span><b>{progress}%</b></div><div className="bar"><i style={{width:`${progress}%`}}/></div><div className="stage-list">{stages.map((s,i)=><span key={s} className={progress>=i*21?"done":""}>{progress>(i+1)*21?"✓":i===Math.floor(progress/21)?"◌":"○"} {s}</span>)}</div></div><small className="patience">Fetching the repository’s real public data.</small></div>}
+ {view==="choose"&&analysis&&<div className="choose page"><div className="success">✓</div><div className="eyebrow">ANALYSIS COMPLETE</div><h2>What would you like to explore?</h2><p>We found <b>{analysis.files} files</b>, <b>{analysis.modules.length} modules</b>, and <b>{analysis.important.length} important files</b> in {repo}.</p><div className="choice-grid"><button onClick={()=>generate("idea")}><span>01</span><div className="choice-icon coral">✦</div><h3>The big idea</h3><p>Purpose based on repository documentation.</p><b>Explore the idea →</b></button><button onClick={()=>generate("implementation")}><span>02</span><div className="choice-icon blue">⌘</div><h3>Implementation guide</h3><p>Detected setup, important files, and reading order.</p><b>See how it’s built →</b></button><button className="featured" onClick={()=>generate("all")}><span className="recommended">RECOMMENDED</span><span>03</span><div className="choice-icon lime">⌁</div><h3>The complete picture</h3><p>Full report plus a repository-specific map.</p><b>Explore everything →</b></button></div></div>}
+ {view==="result"&&analysis&&<div className="results page"><div className="result-head"><div><button className="back" onClick={()=>setView("choose")}>← Back to options</button><h2>{analysis.repo}</h2><p>{analysis.aiEnabled?"AI-enhanced":"Structural"} repository report · Confidence score <b>{analysis.score}%</b></p></div><button className="download" onClick={download}>↓ Save as PDF</button></div>{kind==="all"&&<div className="tabs"><button className={tab==="report"?"active":""} onClick={()=>setTab("report")}>Narrative report</button><button className={tab==="map"?"active":""} onClick={()=>setTab("map")}>Brain map</button></div>}{tab==="report"||kind!=="all"?<div className="report-layout"><article className="report">{(kind==="idea"||kind==="all")&&<section><span className="section-num">01 / THE BIG IDEA</span><h3>{analysis.description}</h3><p>{analysis.summary}</p><blockquote>{analysis.aiEnabled?"AI explanation grounded in live repository evidence.":"Structural explanation from the README and live GitHub data. Add an OpenRouter key to enable AI."}</blockquote></section>}{(kind==="implementation"||kind==="all")&&<section><span className="section-num">02 / HOW IT’S BUILT</span><h3>Start with the documentation, then follow the source structure.</h3>{analysis.ai?.implementation&&<p>{analysis.ai.implementation}</p>}<div className="steps"><div><b>1</b><p><strong>Install dependencies</strong><br/><code>{analysis.setup.install}</code></p></div><div><b>2</b><p><strong>Run or explore</strong><br/><code>{analysis.setup.run}</code></p></div><div><b>3</b><p><strong>Read the modules</strong><br/>{analysis.modules.length?analysis.modules.join(" → "):"Follow the important files below."}</p></div></div></section>}{kind==="all"&&<section><span className="section-num">03 / KEY FILES</span><div className="file-list">{analysis.important.map((f,i)=><div key={f.path}><code>{f.path}</code><span>{f.purpose}</span><b>{i<2?"Critical":"Review"}</b></div>)}</div>{analysis.ai?.risks?.length?<><h3>Things to verify</h3>{analysis.ai.risks.map(r=><p key={r}>• {r}</p>)}</>:null}</section>}</article><aside className="insights"><h4>At a glance</h4><div><span>AI analysis</span><b>{analysis.aiEnabled?"Enabled":"Key not configured"}</b></div><div><span>Primary language</span><b>{analysis.language}</b></div><div><span>Repository files</span><b>{analysis.files}</b></div><div><span>Automated tests</span><b>{analysis.tests}</b></div><div><span>License</span><b>{analysis.license}</b></div><hr/><h4>Detected languages</h4><p className="tags">{analysis.languages.map(l=><span key={l}>{l}</span>)}</p></aside></div>:<MindMap repo={repo} modules={analysis.ai?.architecture?.map(x=>x.name)||analysis.modules}/>}</div>}
+ {view==="history"&&<div className="history-page page"><div className="eyebrow">YOUR WORKSPACE</div><h2>Analysis history</h2><p>History is stored on this device.</p><div className="history-list">{history.length?history.map((h,i)=><button key={h.url+i} onClick={()=>{setUrl(h.url);setView("home")}}><span className="repo-badge">⌘</span><div><b>{h.name}</b><small>{h.date}</small></div><span className="score">{h.score}% confidence</span><b>→</b></button>):<p style={{padding:20}}>No analyses yet.</p>}</div></div>}
+ {view==="result"&&analysis?.aiEnabled&&kind==="all"&&tab==="report"&&<div className="results page" style={{paddingTop:0}}><article className="report"><section><span className="section-num">04 / EXECUTION FLOW</span><h3>How the pieces work together</h3><div className="steps">{analysis.ai?.dataFlow?.map((step,i)=><div key={step}><b>{i+1}</b><p>{step}</p></div>)}</div></section><section><span className="section-num">05 / READING ORDER</span><h3>Learn the codebase efficiently</h3><div className="file-list">{analysis.ai?.readingOrder?.map(item=><div key={item.path}><code>{item.path}</code><span>{item.reason}</span><b>Read</b></div>)}</div></section><section><span className="section-num">06 / KEY INSIGHTS</span>{analysis.ai?.keyInsights?.map(item=><p key={item}>• {item}</p>)}</section></article></div>}
+ {view==="result"&&analysis&&!analysis.aiEnabled&&<div className="results page" style={{paddingTop:0}}><article className="report"><section><span className="section-num">AI DIAGNOSTIC</span><h3>The AI provider did not return an enhanced report.</h3><p>{analysis.aiError||"Check the key and free-model availability, then analyze again."}</p></section></article></div>}
+ </section></main>}
+function MindMap({repo,modules}:{repo:string;modules:string[]}){const n=[modules[0]||"Root files",modules[1]||"Source",modules[2]||"Tests",modules[3]||"Documentation"];return <div className="map-wrap"><div className="map-toolbar"><span>Repository structure map</span><small>Generated from real top-level directories</small></div><div className="map-canvas"><div className="connector c1"/><div className="connector c2"/><div className="map-node center"><small>REPOSITORY</small><b>{repo}</b><span>Project root</span></div><div className="map-node top"><small>MODULE</small><b>{n[0]}</b><span>Primary project surface</span></div><div className="map-node left"><small>MODULE</small><b>{n[1]}</b><span>Source area</span></div><div className="map-node right"><small>MODULE</small><b>{n[2]}</b><span>Supporting area</span></div><div className="map-node bottom"><small>MODULE</small><b>{n[3]}</b><span>Project support</span></div></div></div>}
